@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canva PDF Downloader - Working</title>
+    <style>
+        /* Same styles as before - keeping it clean */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            padding: 20px;
+        }
+        .container {
+            background: white; padding: 40px; border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1); max-width: 500px;
+            width: 100%; text-align: center;
+        }
+        h1 { color: #333; margin-bottom: 10px; font-size: 2em; }
+        .subtitle { color: #666; margin-bottom: 30px; font-size: 1.1em; }
+        input[type="url"] {
+            width: 100%; padding: 15px 20px; border: 2px solid #e1e5e9;
+            border-radius: 12px; font-size: 16px; transition: all 0.3s ease;
+            background: #f8f9fa; margin-bottom: 15px;
+        }
+        input[type="url"]:focus {
+            outline: none; border-color: #667eea; background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .download-btn {
+            width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; border: none; border-radius: 12px; font-size: 18px;
+            font-weight: 600; cursor: pointer; transition: all 0.3s ease;
+        }
+        .download-btn:hover:not(:disabled) {
+            transform: translateY(-2px); box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+        .download-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .loading { display: none; margin: 20px 0; }
+        .spinner {
+            border: 3px solid #f3f3f3; border-top: 3px solid #667eea;
+            border-radius: 50%; width: 30px; height: 30px;
+            animation: spin 1s linear infinite; margin: 0 auto 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .error, .success {
+            padding: 12px; border-radius: 8px; margin: 15px 0; display: none;
+        }
+        .error { background: #fee; color: #c33; border-left: 4px solid #c33; }
+        .success { background: #efe; color: #3c3; border-left: 4px solid #3c3; }
+        .preview { margin-top: 20px; }
+        .preview img { max-width: 100%; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Canva PDF Downloader</h1>
+        <p class="subtitle">Enter your public Canva link to download PDF</p>
+        
+        <input type="url" id="canvaUrl" placeholder="https://www.canva.com/design/DAFxxxxxx/view" />
+        <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">📥 Download PDF</button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Opening Canva export...</p>
+        </div>
+
+        <div class="error" id="error"></div>
+        <div class="success" id="success"></div>
+        <div class="preview" id="preview" style="display: none;"></div>
+    </div>
+
+    <script>
+        async function downloadPDF() {
+            const urlInput = document.getElementById('canvaUrl');
+            const btn = document.getElementById('downloadBtn');
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const success = document.getElementById('success');
+            const preview = document.getElementById('preview');
+
+            // Reset UI
+            error.style.display = 'none';
+            success.style.display = 'none';
+            preview.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Opening...';
+            loading.style.display = 'block';
+
+            try {
+                const canvaUrl = urlInput.value.trim();
+                if (!canvaUrl) throw new Error('Please enter a Canva URL');
+
+                const designId = extractDesignId(canvaUrl);
+                if (!designId) throw new Error('Invalid Canva URL format');
+
+                // Method 1: Direct Canva PDF export link (Most reliable)
+                const exportUrl = `https://www.canva.com/design/DAF${designId}/pdf-export`;
+                
+                // Open in new tab/window - Canva handles the PDF generation
+                const newWindow = window.open(exportUrl, '_blank');
+                
+                if (!newWindow) {
+                    throw new Error('Popup blocked! Please allow popups for this site');
+                }
+
+                // Show success after 2 seconds
+                setTimeout(() => {
+                    showSuccess('✅ Canva export window opened! Click "Download" in the new tab.');
+                    btn.textContent = '✅ Opened Canva Export';
+                    btn.disabled = false;
+                    loading.style.display = 'none';
+                }, 2000);
+
+                // Also try to show preview
+                showPreview(canvaUrl);
+
+            } catch (err) {
+                showError(err.message);
+                btn.disabled = false;
+                btn.textContent = '📥 Download PDF';
+                loading.style.display = 'none';
+            }
+        }
+
+        function extractDesignId(url) {
+            // Extract DAFxxxxxx from Canva URLs
+            const match = url.match(/DAF([A-Za-z0-9_-]{7,})/);
+            return match ? match[1] : null;
+        }
+
+        async function showPreview(canvaUrl) {
+            try {
+                const preview = document.getElementById('preview');
+                // Get preview image from Canva
+                const designId = extractDesignId(canvaUrl);
+                const previewUrl = `https://www.canva.com/c/${designId}/1s.png`;
+                
+                const img = document.createElement('img');
+                img.src = previewUrl;
+                img.onerror = () => { preview.style.display = 'none'; };
+                img.onload = () => {
+                    preview.innerHTML = '<h3>📱 Design Preview:</h3>';
+                    preview.appendChild(img);
+                    preview.style.display = 'block';
+                };
+            } catch(e) {}
+        }
+
+        function showError(message) {
+            document.getElementById('error').innerHTML = `❌ ${message}`;
+            document.getElementById('error').style.display = 'block';
+        }
+
+        function showSuccess(message) {
+            document.getElementById('success').innerHTML = message;
+            document.getElementById('success').style.display = 'block';
+        }
+
+        // Enter key support
+        document.getElementById('canvaUrl').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') downloadPDF();
+        });
+
+        // Auto-format pasted URLs
+        document.getElementById('canvaUrl').addEventListener('input', function() {
+            let value = this.value;
+            const match = value.match(/DAF([A-Za-z0-9_-]{7,})/);
+            if (match) {
+                const fullUrl = `https://www.canva.com/design/DAF${match[1]}/view`;
+                if (value !== fullUrl) {
+                    this.value = fullUrl;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
